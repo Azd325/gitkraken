@@ -49,14 +49,28 @@ package() {
 
     # Upstream's bundled git keeps RUNPATH=/tmp/build/curl/lib from its build
     # host on the libcurl helpers, so the loader would look for libcurl.so.4 in
-    # a world-writable directory before /usr/lib. Drop it; libcurl comes from
-    # curl. Matched by value because the set of helpers differs per arch.
-    local file
-    while IFS= read -r -d '' file; do
-        if [[ $(patchelf --print-rpath "$file" 2>/dev/null) == /tmp/* ]]; then
-            patchelf --remove-rpath "$file"
+    # a world-writable directory before /usr/lib. Drop the /tmp entries; libcurl
+    # comes from curl. A missing or unreadable helper fails the build, except a
+    # missing git-http-push, which the aarch64 tarball does not ship.
+    local helper rpath entry
+    local -a entries kept
+    for helper in git-remote-http git-http-fetch git-http-push git-imap-send; do
+        helper="$pkgdir/opt/gitkraken/resources/app.asar.unpacked/git/libexec/git-core/$helper"
+        [[ $helper == */git-http-push && ! -e $helper ]] && continue
+        rpath=$(patchelf --print-rpath "$helper")
+        IFS=: read -ra entries <<<"$rpath"
+        kept=()
+        for entry in "${entries[@]}"; do
+            [[ $entry == /tmp/* ]] || kept+=("$entry")
+        done
+        if (( ${#kept[@]} == ${#entries[@]} )); then
+            continue
+        elif (( ${#kept[@]} )); then
+            patchelf --set-rpath "$(IFS=:; echo "${kept[*]}")" "$helper"
+        else
+            patchelf --remove-rpath "$helper"
         fi
-    done < <(find "$pkgdir"/opt/gitkraken/resources/app.asar.unpacked/git -type f -print0)
+    done
 
     install -d "$pkgdir"/usr/bin
     # CLI and URL entrypoint. Symlink to the launcher bundled in the tarball (as
