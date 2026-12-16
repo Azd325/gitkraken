@@ -11,13 +11,14 @@
 # Contributor: mosi0815 <ralph.twentyone@gmail.com>
 
 pkgname=gitkraken
-pkgrel=1
+pkgrel=2
 pkgver=12.8.0
 pkgdesc="The intuitive, fast, and beautiful cross-platform Git client."
 url="https://www.gitkraken.com/"
 arch=('x86_64' 'aarch64')
 license=('LicenseRef-GitKraken-EULA')
 depends=('alsa-lib' 'nss' 'gtk3' 'libsecret' 'libxkbfile')
+makedepends=('patchelf')
 optdepends=('git-lfs: git-lfs support'
             'xdg-utils: open links and files in the default application'
             'org.freedesktop.secrets: Provides ways to store passwords and encryption keys')
@@ -45,6 +46,17 @@ package() {
     # bit. Restore it to match upstream's deb. namcap will flag this as a setuid
     # binary -- that warning is expected and intentional, not a packaging mistake.
     chmod 4755 "$pkgdir"/opt/gitkraken/chrome-sandbox
+
+    # Upstream's bundled git keeps RUNPATH=/tmp/build/curl/lib from its build
+    # host on the libcurl helpers, so the loader would look for libcurl.so.4 in
+    # a world-writable directory before /usr/lib. Drop it; libcurl comes from
+    # curl. Matched by value because the set of helpers differs per arch.
+    local file
+    while IFS= read -r -d '' file; do
+        if [[ $(patchelf --print-rpath "$file" 2>/dev/null) == /tmp/* ]]; then
+            patchelf --remove-rpath "$file"
+        fi
+    done < <(find "$pkgdir"/opt/gitkraken/resources/app.asar.unpacked/git -type f -print0)
 
     install -d "$pkgdir"/usr/bin
     # CLI and URL entrypoint. Symlink to the launcher bundled in the tarball (as

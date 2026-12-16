@@ -1,11 +1,12 @@
 pkgbase = gitkraken
 	pkgdesc = The intuitive, fast, and beautiful cross-platform Git client.
 	pkgver = 12.8.0
-	pkgrel = 1
+	pkgrel = 2
 	url = https://www.gitkraken.com/
 	arch = x86_64
 	arch = aarch64
 	license = LicenseRef-GitKraken-EULA
+	makedepends = patchelf
 	depends = alsa-lib
 	depends = nss
 	depends = gtk3
