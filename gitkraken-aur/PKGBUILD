@@ -50,13 +50,13 @@ package() {
     # Upstream's bundled git keeps RUNPATH=/tmp/build/curl/lib from its build
     # host on the libcurl helpers, so the loader would look for libcurl.so.4 in
     # a world-writable directory before /usr/lib. Drop the /tmp entries; libcurl
-    # comes from curl. A missing or unreadable helper fails the build, except a
-    # missing git-http-push, which the aarch64 tarball does not ship.
+    # comes from curl. A missing or unreadable helper fails the build, except
+    # git-http-push on aarch64, whose tarball does not ship it.
     local helper rpath entry
     local -a entries kept
     for helper in git-remote-http git-http-fetch git-http-push git-imap-send; do
         helper="$pkgdir/opt/gitkraken/resources/app.asar.unpacked/git/libexec/git-core/$helper"
-        [[ $helper == */git-http-push && ! -e $helper ]] && continue
+        [[ $CARCH == aarch64 && $helper == */git-http-push && ! -e $helper ]] && continue
         rpath=$(patchelf --print-rpath "$helper")
         IFS=: read -ra entries <<<"$rpath"
         kept=()
